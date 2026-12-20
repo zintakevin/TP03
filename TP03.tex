@@ -1,0 +1,106 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+
+\geometry{margin=1.4cm}
+
+\title{\textbf{TP 03 -- Méthodes Numériques 2 }\\
+\large Problèmes stationnaires, diffusion FTCS et propagation d'ondes 1D}
+\author{Institut 2iE -- Groupe : ZONOU Zinta-Kévin -- KONTILIGSONKO Abdoulaye -- TIONOU Bibata}
+\date{Année académique 2026--2027 (S4A)}
+
+\begin{document}
+\maketitle
+\vspace{-0.5cm}
+
+\section*{1. Synthèse et analyse critique (Q10)}
+
+\paragraph{Validation et distinction résidu / erreur.}
+Les schémas assemblés ont passé l'ensemble des contrôles analytiques : pour Poisson 1D, les solutions affine ($1+2x$) et quadratique ($2x-x^2$) sont reproduites à la précision machine ($E_\infty < 10^{-14}$), car l'erreur de troncature en $\frac{h^2}{12}u^{(4)}(\xi)$ s'annule pour les polynômes de degré $\le 3$. À l'inverse, sur le cas de transfert $u_\star(x)=1+2x+\sin(2\pi x)$ ($f=4\pi^2\sin(2\pi x)$, $\alpha=1, \beta=3$), la dérivée quatrième est non nulle et génère une erreur de discrétisation ($E_\infty \approx 8{,}27 \times 10^{-3}$ pour $N=20$). Ce test montre que le résidu algébrique non redimensionné $\rho_\infty = \|A_h U - F\|_\infty \approx 3 \times 10^{-16}$ garantit uniquement la bonne résolution du système linéaire par Scilab, mais ne mesure pas l'erreur entre le modèle discret et l'EDP continue.
+
+\paragraph{Ordre de convergence spatiale et temporelle.}
+Pour Poisson avec $u(x)=\sin(\pi x)$, raffiner le maillage ($N=20, 40, 80$) divise l'erreur par $4$ à chaque doublement de $N$, confirmant un ordre spatial $p_N \approx 2{,}00$ (Tableau~\ref{tab:conv}, Figure~1). Pour la diffusion FTCS avec donnée lisse ($\epsilon=0$) et $r_{\text{cible}}=0{,}4$, le pas de temps évolue comme $\Delta t = r h^2$, couplant les erreurs spatiale $\mathcal{O}(h^2)$ et temporelle $\mathcal{O}(\Delta t)$, ce qui produit un ordre global observé de $2{,}00$. Pour l'équation des ondes ($c=1$, initialisation d'ordre 2 avec facteur $1/2$ au premier pas), la convergence sur le mode propre $\cos(\pi t)\sin(\pi x)$ est également d'ordre $p_N \approx 2{,}00$ (Figure~4a), bien qu'un léger déphasage numérique subsiste en raison de la dispersion discrète ($c_{\text{num}}(\omega) < c$).
+
+\paragraph{Preuve expérimentale d'instabilité et limites des schémas explicites.}
+L'ajout d'une perturbation haute fréquence ($10^{-6}\sin((N-1)\pi x)$) révèle la frontière de stabilité :
+\begin{itemize}
+    \item \textbf{Diffusion FTCS :} Pour $r_{\text{cible}}=0{,}4$ ($m=100, r=0{,}4 \le 0{,}5$), $|G_{19}| \approx 0{,}59 < 1$ et le mode parasite est amorti. Pour $r_{\text{cible}}=0{,}6$ ($m=67, r \approx 0{,}597 > 0{,}5$), $G_{19} \approx -1{,}373$ ($|G_{19}|>1$), provoquant une explosion géométrique de la norme ($>10^5$ à $t=0{,}1$, Figure~2). Ce résultat est purement numérique et non physique (violation du principe du maximum $0 \le u \le 1$).
+    \item \textbf{Ondes 1D (CFL) :} Pour $\nu_{\text{cible}}=0{,}8$ ($m=50, \nu=0{,}8 \le 1$), l'amplitude reste bornée. Pour $\nu_{\text{cible}}=1{,}1$ ($m=37, \nu \approx 1{,}081 > 1$), la racine dominante du polynôme caractéristique du mode $39$ vaut $|\lambda_{\max}| \approx 2{,}22 > 1$, entraînant une divergence exponentielle ($>10^{12}$ à $t=1$, Figure~6).
+    \item \textbf{Transfert impulsion (Q13) :} Lorsque l'impulsion compacte (demi-largeur $0{,}12$) est centrée en $x_0=0{,}4$ (support $[0{,}28;\, 0{,}52]$), le front gauche atteint le bord $x=0$ à $t = 0{,}28$ avant que le front droit n'atteigne $x=1$ ($t = 0{,}48$). La formule de d'Alembert sur droite infinie n'est donc valide que pour $t \le 0{,}28$, avant la réflexion avec inversion de signe due à la condition de Dirichlet (Figure~5b).
+\end{itemize}
+\textbf{Choix de maillage :} $N=80$ offre un compromis optimal (erreur $< 2 \times 10^{-4}$), mais la contrainte explicite $\Delta t \le \frac{1}{2}h^2$ en diffusion rend les maillages très fins coûteux en temps de calcul.
+
+\section*{2. Tableaux de convergence}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}ccccccccccc@{}}
+\toprule
+ & \multicolumn{5}{c}{\textbf{Poisson 1D ($u(x)=\sin(\pi x)$)}} & \multicolumn{5}{c}{\textbf{Ondes 1D ($T=0{,}4, \nu_{\text{cible}}=0{,}8$)}} \\
+\cmidrule(lr){2-6} \cmidrule(lr){7-11}
+$N$ & $h$ & $E_\infty$ & $E_{2,h}$ & $p_N$ & $\rho_\infty$ & $h$ & $\Delta t$ & $\nu$ & $E_\infty$ & $p_N$ \\
+\midrule
+20 & $0{,}0500$ & $2{,}0587\times 10^{-3}$ & $1{,}4557\times 10^{-3}$ & $2{,}001$ & $3{,}23\times 10^{-16}$ & $0{,}0500$ & $0{,}0400$ & $0{,}800$ & $3{,}9021\times 10^{-4}$ & $2{,}001$ \\
+40 & $0{,}0250$ & $5{,}1420\times 10^{-4}$ & $3{,}6360\times 10^{-4}$ & $2{,}000$ & $1{,}91\times 10^{-16}$ & $0{,}0250$ & $0{,}0200$ & $0{,}800$ & $9{,}7480\times 10^{-5}$ & $2{,}000$ \\
+80 & $0{,}0125$ & $1{,}2852\times 10^{-4}$ & $9{,}0880\times 10^{-5}$ & -- & $1{,}23\times 10^{-16}$ & $0{,}0125$ & $0{,}0100$ & $0{,}800$ & $2{,}4365\times 10^{-5}$ & -- \\
+\bottomrule
+\end{tabular}
+\caption{Étude de convergence spatiale (Poisson 1D, résidu non redimensionné $\rho_\infty$) et spatio-temporelle (Ondes 1D).}
+\label{tab:conv}
+\end{table}
+
+\newpage
+\section*{3. Figures de synthèse}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=6.2cm, keepaspectratio]{resultats_TP03/fig1_poisson_convergence.png}
+    \caption{Erreur de Poisson en échelles log-log (pente 2).}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=6.2cm, keepaspectratio]{resultats_TP03/fig2_ftcs_stabilite.png}
+    \caption{Normes max FTCS : stable ($r=0{,}4$) vs instable ($r\approx 0{,}6$).}
+\end{minipage}
+\end{figure}
+
+\vspace{-0.3cm}
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=6.2cm, keepaspectratio]{resultats_TP03/fig3_ftcs_profils.png}
+    \caption{Profils de diffusion FTCS et référence exacte à $T=0{,}1$.}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=6.2cm, keepaspectratio]{resultats_TP03/fig4_ondes_convergence_mode.png}
+    \caption{Ondes : convergence log-log et oscillation du mode 1.}
+\end{minipage}
+\end{figure}
+
+\vspace{-0.3cm}
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=6.2cm, keepaspectratio]{resultats_TP03/fig5_ondes_impulsion.png}
+    \caption{Impulsion ($x_0=0{,}5$) et transfert ($x_0=0{,}4, t=0{,}28$).}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth, height=6.2cm, keepaspectratio]{resultats_TP03/fig6_ondes_cfl.png}
+    \caption{Ondes : stabilité CFL ($\nu=0{,}8$) vs instabilité ($\nu\approx 1{,}08$).}
+\end{minipage}
+\end{figure}
+
+\end{document}
